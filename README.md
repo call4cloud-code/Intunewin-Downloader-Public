@@ -1,343 +1,80 @@
 # IntuneWin Downloader
 
-IntuneWin Downloader is a Windows troubleshooting and inspection tool for Microsoft Intune.
+**Version 0.6.156 · Windows x64**
 
-The tool can:
+Download Win32 apps available to an Intune-enrolled device, export assigned remediation scripts, and migrate Win32 apps to another Intune tenant. Migration can download an app, rebuild its `.intunewin` package, and publish it to the destination in one run.
 
-* Load assigned Win32 apps from the local Company Portal catalog
-* Download and decrypt IntuneWin packages through the local Intune client side flow
-* Extract package content and export metadata
-* Run local install tests for troubleshooting
-* Pull assigned Remediations through the IME HealthScripts GetScript flow
-* Decode detect.ps1 and remediate.ps1 directly from the service response
-* Export raw remediation policy JSON and signature metadata
+## Download and launch
 
-The goal is simple.
+1. If you downloaded the ZIP from a source you trust, right-click the ZIP, choose **Properties**, and select **Unblock** and **Apply** if the option appears. Do this before extracting so you only need to unblock the archive once.
+2. Extract the complete `IntuneWinDownloader-0.6.156-win-x64.zip` archive. If you extracted it before unblocking the ZIP, extract it again into a fresh folder.
+3. Open **IntuneWin Downloader.exe** and accept the Windows elevation prompt. Keep the `App` folder beside the launcher. It must include `App\App.xbf`.
+4. For device-based downloads, run the tool on the enrolled source device. It loads the device's Company Portal catalog at startup. If needed, click **Initialize**, then **Load apps**.
 
-Recover and inspect the same content the current device and user are already allowed to receive through Intune, without needing Graph permissions, app registrations, or direct service side access.
+The ZIP includes the .NET and WinUI runtime files in `App`. Version 0.6.152 introduced this layout and reduced the archive from about **86 MB to 65 MB**.
 
----
+## Download Win32 apps
 
-# Features
+In **Win32 apps**, choose a download folder, check one or more apps, and pick a download mode:
 
-## Win32 apps
+- **1. Safe Download** downloads, decrypts, and extracts the package using the device's Intune connection. It does not start an installation. Use this if you only have access through the enrolled device.
+- **2. Safe Download + Graph** also saves the source app settings when Graph can read them. Use **Sign in / test Graph** to connect. This mode needs delegated `DeviceManagementApps.Read.All` and an account that can read Intune apps in the source tenant. If the permission is missing, use **Grant permission** with an account that can grant consent.
 
-The Win32 apps section can:
+Safe Download can recover the installer even when the device only exposes a separate update policy. For the original app's install and uninstall commands, detection rules, and requirements, use source Graph or saved settings verified for that exact app and content version. **Install test** is a separate action that runs the selected installer locally.
 
-1. Load available Win32 apps from the Company Portal catalog
-2. Show app icon, name, version, publisher, intent, and install state
-3. Download one or multiple selected apps in parallel
-4. Retrieve the correct committedContentVersion before download
-5. Download encrypted IntuneWin content through the local SideCar flow
-6. Decrypt and extract the package locally
-7. Export useful metadata next to the extracted content
-8. Parse Package.xml metadata when available
-9. Build install and uninstall commands from the package metadata
-10. Run local install tests
-11. Run silent install tests as SYSTEM through a temporary scheduled task
-12. Optionally remove silent switches for visible installer UI testing
-13. Export logs for troubleshooting
+Click **Activity** above the app list during or after a download. The progress ring counts processed apps. Each numbered row shows its current step, a green check when it downloads successfully, or the reason it failed. Use **Export report** after the run to save the results under `ToolLogs` in the download folder.
 
-## Remediations
+## Migrate apps to another tenant
 
-The Remediations section uses the IME HealthScripts GetScript flow.
+1. On the enrolled source device, open **Migration → Source apps**.
+2. Use **Sign in to source with device code** and **Sign in to destination with device code**. Each opens a prompt with **Copy code**, **Open Microsoft sign-in**, and **Cancel**. Check the tenant shown after each connection. The source and destination must be different tenants.
+3. Choose the download folder. Check the apps you want or click **Select all** to include the device's catalog and supported assigned updates. Use **Refresh updates** to check again for assigned updates.
+4. Click **Migrate App**. The tool reads the source app settings, downloads the matching content, exports a new `.intunewin` into the app's `Export` folder, and uploads it. **Migrate App** becomes available once both connections are ready and apps are selected.
+5. Open **Activity** to see the progress ring and each app's result. A green check shows that Intune confirmed the app was published. Use **Export report** after the run to save a CSV of published, skipped, and failed apps under `ToolLogs` in the download folder.
 
-The tool:
+Source device-code sign-in uses delegated `DeviceManagementApps.Read.All`. Destination device-code sign-in uses delegated `DeviceManagementApps.ReadWrite.All`. The Graph client needs admin consent for the relevant permission, the user needs the corresponding Intune access, and tenant policy must allow device-code sign-in. Open **Settings** to enter optional tenant and public client IDs or choose **App registration with client secret** for the destination. App registration connects as the application and uses the application permission `DeviceManagementApps.ReadWrite.All` with admin consent.
 
-1. Acquires the same local SideCar WAM token used by the Intune client flow
-2. Uses the local Intune MDM certificate
-3. Uses the HealthScripts workload through the IME AgentCommon path
-4. Pulls assigned remediation policies directly from the service response
-5. Decodes PolicyBody into detect.ps1
-6. Decodes RemediationScript into remediate.ps1
-7. Exports raw remediation policy JSON
-8. Exports the ContentSignature metadata and signing information
-9. Opens remediation scripts directly inside the app
-10. Supports downloading all assigned remediations or filtering by remediation policy id
+Migration copies install and uninstall commands, supported detection and requirement rules (including PowerShell detection scripts), and the app icon when available. If a verified assigned update is available in place of a base app, it uses the update's own content and rules. Apps that lack enough verified settings show a reason in **Activity**. New apps are published **unassigned**. Review the app in the destination and configure any assignments, dependencies, supersedence, categories, and scope tags there.
 
-No Microsoft Graph permissions or custom app registrations are required.
+For existing downloads, open **Migration → Downloaded apps** and **Scan folder**. Use **Export selected .intunewin** to repackage selected downloads locally, or **Upload selected** to publish ready apps. **Fetch source settings** uses the source Graph connection to fill in missing settings. **Scan, export and upload all downloads** runs the export and upload in bulk. Repackaging is built in and needs no separate Content Prep Tool. The ZIP includes `MIGRATION.md` with details on local metadata, update packages, and icons.
 
----
+## Download remediations
 
-# What the tool does not do
+On the enrolled device, open **Remediations** and click **Download remediations**. The tool uses the device's Intune connection and saves the assigned scripts under `HealthScripts` in the selected download folder. Double-click an entry to preview `detect.ps1` and `remediate.ps1`.
 
-The tool only accesses content that the current device and current user are already allowed to receive through the normal Intune client side flow.
+## Version history
 
-The tool does not:
+| Version | Changes |
+| --- | --- |
+| **0.6.156** | Migration merges repeated installer return codes when their outcomes match. If an entry is invalid or has conflicting outcomes, Activity identifies the entry or code to review. |
+| **0.6.155** | Uses the documented Graph path to remove a failed upload file before retrying. Logs why the Azure upload location was renewed and preserves both errors if cleanup fails. |
+| **0.6.154** | Source and destination device-code sign-in now use the same prompt with copy, browser, and cancel actions. The source prompt also appears when **Fetch source settings** needs a sign-in. |
+| **0.6.153** | Added an **Activity** panel for Win32 downloads with a progress ring, numbered per-app results, and CSV export. Win32 and Migration now show green checks for successful results. |
+| **0.6.152** | Added a top-level launcher and moved the bundled runtime into `App`. Reduced the x64 ZIP from about 86 MB to 65 MB. |
+| **0.6.151** | Added separate source and destination Graph connections and moved tenant and client overrides into **Settings**. Direct migration reads matching source Graph settings first. Parallel workers reuse identical payloads while keeping each app's settings separate. Storage retries use a fresh upload file within the same app and content version. |
+| **0.6.150** | Checks recorded app IDs against the connected destination before skipping a prior upload. If Graph confirms an app was deleted, migration can recreate it. Queues verified assigned updates before downloading an unsuitable base package. |
+| **0.6.149** | Added the numbered **Activity** list, progress ring, and CSV report. Improved explanations for missing policy and added a retry for upload storage failures. |
+| **0.6.148** | Distinguished already published, already created, and uncertain upload outcomes. Displays the destination app ID when available. |
+| **0.6.147** | Improved matching against saved app settings and added fallback settings for verified MSI and Patch My PC packages. |
+| **0.6.145–0.6.146** | Added the **Migrate App** button, parallel migration for up to two apps, and migration activity in the shared log. Hid the IME live install flow from **Win32 apps**. |
+| **0.6.141–0.6.144** | Added direct migration from the source device catalog, fixed the Migration view and its selection controls, and added automatic assigned update fallback with clearer skip messages. |
+| **0.6.138–0.6.140** | Added migration progress and clearer Graph errors, app icon upload, and separate downloads for assigned updates. |
+| **0.6.132–0.6.137** | Added export and bulk upload for existing downloads, device-code and app registration connection options, and a header that fits narrower windows. |
+| **0.6.128–0.6.131** | Introduced the Migration tab and built-in `.intunewin` repackaging, added verification of destination rules after publishing, and fixed startup and Migration layout issues. |
+| **0.6.119–0.6.126** | Added the Remediations tab and improved its download folder handling and script previews. |
+| **0.6.118** | Added separate safe, Graph-assisted, and IME live download modes. |
 
-* Grant access to apps or remediations that are not assigned
-* Modify Intune assignments
-* Change tenant configuration
-* Replace the Intune Management Extension
-* Emulate the complete Intune install engine
-* Fully reproduce ESP behavior, dependency handling, retry logic, supersedence, or reporting
+<details>
+<summary>Earlier versions</summary>
 
-Local install testing is only intended as a troubleshooting helper.
+| Version | Changes |
+| --- | --- |
+| 0.6.84 | Fixed app selection and IME install command handling. |
+| 0.6.53–0.6.55 | Added log export and install and uninstall command details. Improved committed content version handling. |
+| 0.6.36–0.6.39 | Moved to a WinUI 3 interface and C# backend. Fixed committed content version and theme issues. |
+| 0.4.7 | Added local install tests in system or user context. |
+| 0.3.0–0.3.1 | Cleaned up legacy token code and opened the extracted folder after download. |
+| 0.2.0–0.2.1 | Made WAM the default token path and improved legacy token handling. |
+| 0.1.0 | First GUI with Company Portal catalog discovery, download, decryption, and extraction. |
 
----
-
-# Intended use
-
-This tool is intended for troubleshooting and lab scenarios such as:
-
-1. The original Win32 app source files are no longer available
-2. You want to inspect extracted package content
-3. You want to validate installer commands
-4. You want to test installers locally
-5. You want to inspect remediation scripts assigned to a device
-6. You want to compare remediation versions and content
-7. You want to review remediation detect and remediation logic without digging through IMECache manually
-8. You want to collect metadata and logs for troubleshooting
-
-Use it on test devices first.
-
----
-
-# Requirements
-
-* Windows device already enrolled into Intune
-* .NET 8 runtime installed
-* Local Intune enrollment must be healthy
-* Company Portal and IME related components must be functional
-
-Some functionality depends on:
-
-* Local Intune certificates
-* WAM token availability
-* Company Portal catalog state
-* IME local cache and SideCar communication
-
-If the local enrollment or user context is broken, loading or downloading content may fail.
-
----
-
-# How it works
-
-## Win32 app flow
-
-The app list comes from the local Company Portal catalog.
-
-The download flow:
-
-1. Resolves the required Intune context
-2. Acquires a local SideCar token through WAM
-3. Retrieves ContentInfo and committedContentVersion
-4. Downloads encrypted package content
-5. Decrypts the IntuneWin package locally
-6. Extracts the package into the selected output folder
-
-## Remediation flow
-
-The remediation flow uses the IME HealthScripts GetScript workload.
-
-The tool:
-
-1. Acquires the local SideCar WAM token
-2. Uses the local Intune MDM certificate
-3. Calls the HealthScripts workload through the AgentCommon communication path
-4. Retrieves remediation policies directly inside the GetScript response payload
-5. Decodes detect.ps1 and remediate.ps1 from the returned base64 payloads
-6. Exports the raw policy JSON and signature metadata
-
-Unlike Win32 apps, remediation scripts are not downloaded through GetContentInfo or UploadLocation URLs.
-
-The remediation scripts are returned directly inside the GetScript response payload.
-
----
-
-# Output folder
-
-By default, downloaded content is stored under:
-
-```text
-C:\Temp\IntuneWinDownloader
-```
-
-## Win32 apps
-
-Each app gets its own folder.
-
-Typical output:
-
-```text
-Extracted
-Metadata
-Downloaded package files
-Decoded package files
-Logs
-```
-
-## Remediations
-
-The remediation export contains:
-
-```text
-policy.raw.json
-manifest.json
-detect.ps1
-remediate.ps1
-content_signature.p7b
-content_signature_certificates.json
-```
-
-Sensitive values such as tokens, content URLs, encryption metadata, or tenant specific information should not be published publicly.
-
----
-
-# Install testing
-
-After an app is downloaded and extracted, the Install test column shows that the app is ready for local testing.
-
-The install test window:
-
-* Shows the command that will be executed
-* Allows editing the command before execution
-* Can run silently as SYSTEM
-* Can optionally remove silent switches for visible installer testing
-
-The install test captures:
-
-```text
-Exit code
-stdout
-stderr
-MSI log path when available
-Wrapper command path
-```
-
-An exit code of 0 only means the installer process returned success.
-
-It does not always mean the application is correctly installed.
-
-Always validate the final installation result.
-
----
-
-# Multi app download
-
-Multiple apps can be selected and downloaded in parallel.
-
-The tool limits worker count to avoid overloading the local SideCar and IME communication flow.
-
-Downloaded apps are automatically marked as ready for install testing.
-
----
-
-# Security notes
-
-This tool works with local Intune related state, package metadata, remediation payloads, and local authentication flows.
-
-Do not publish exported metadata or remediation payloads without reviewing them first.
-
-The exported content can contain:
-
-* Environment details
-* Tenant specific identifiers
-* Internal package metadata
-* Script logic
-* Detection logic
-* Local paths
-* Signing metadata
-
-Do not run install tests on production devices unless you fully understand the installer behavior.
-
-Do not remove silent switches unless installer UI is expected.
-
-Do not redistribute downloaded software packages unless you have the rights to do so.
-
----
-
-# Privacy notes
-
-The tool runs locally on the device.
-
-It uses:
-
-* Local WAM authentication
-* Local Intune enrollment state
-* Local IME and Company Portal related communication flows
-* Local device and user context
-
-The tool does not upload package content or remediation data to external services.
-
----
-
-# Known limitations
-
-1. Store style applications are not the focus of this tool
-2. Detection rules are not fully emulated
-3. Requirement rules are not fully emulated
-4. Dependencies and supersedence are not fully emulated
-5. Intune reporting is not updated by local install tests
-6. Local install tests do not create real Intune install records
-7. Some token failures can happen when the local user state is broken
-8. Some vendor wrappers may not behave exactly like the IME execution flow
-9. Some metadata depends on what Company Portal or the service exposes
-10. Remediation execution state reporting is not emulated
-11. Some remediation payloads may eventually use encrypted policy bodies in future service versions
-
----
-
-# Recommended troubleshooting flow
-
-## Win32 apps
-
-1. Start the app as administrator
-2. Let the startup process load the app list
-3. Select one or more apps
-4. Download the selected apps
-5. Open the extracted folder
-6. Review the metadata
-7. Run an install test
-8. Review logs and exit codes
-
-## Remediations
-
-1. Open the Remediations tab
-2. Download assigned remediations
-3. Double click a remediation
-4. Review detect.ps1 and remediate.ps1
-5. Compare remediation versions if needed
-6. Review raw policy JSON and signature metadata
-
----
-
-# Support
-
-There is no official support.
-
-This project is provided as is.
-
-Issues, pull requests, and community feedback are welcome through GitHub, but there is no guarantee of fixes, response times, or continued development.
-
-Do not contact Patch My PC support for this tool.
-
----
-
-# Version history
-
-```text
-0.1.0   Initial GUI version with Company Portal catalog discovery, SideCar GetContentInfo download, decrypt, and extract
-0.2.0   WAM became the default SideCar token path. TBRES moved behind an optional legacy fallback
-0.2.1   Optional TBRES fallback no longer restarts IME during token lookup
-0.3.0   Improved internal functions and removed lingering TBRES logic
-0.3.1   Extracted folder opens automatically after successful extraction
-0.4.7   Added local install testing with user or SYSTEM execution
-0.6.36  Migrated frontend to WinUI3 and backend to C#
-0.6.39  Added committedContentVersion retrieval and improved dark/light mode
-0.6.54  Added export function for logs and improved install/uninstall command parsing
-0.6.62  Added version display to the application headers
-0.6.84  Fixed select all/select app install issues and install IME policy command handling
-0.6.119 Added Remediations tab using the IME HealthScripts GetScript flow
-0.6.122 Added remediation script preview support
-0.6.123 Added remediation pop out preview window
-0.6.126 Improved remediation preview window focus handling
-```
-
----
-
-# Disclaimer
-
-This project is intended for research, troubleshooting, and educational purposes.
-
-Use responsibly and only within environments and software licensing terms you are authorized to access.
+</details>
